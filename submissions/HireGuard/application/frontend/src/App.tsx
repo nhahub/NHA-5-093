@@ -124,7 +124,7 @@ function Welcome({ health }: { health: Resource<Health> }) {
   const stages = [
     { icon: FlaskConical, title: 'Choose a scenario', text: 'Select what to test and which interviewer version to run.' },
     { icon: Activity, title: 'Follow the run', text: 'See interview messages and test decisions as they’re recorded.' },
-    { icon: ListChecks, title: 'Review and compare', text: 'Inspect the evidence, retest, and export a comparison report.' },
+    { icon: ListChecks, title: 'Review and compare', text: 'Inspect the evidence, compare versions on the saved answers, and export a report.' },
   ]
   return <>
     <PageTitle title="Demo guide" />
@@ -218,7 +218,7 @@ function RunCollection({ runs, limit }: { runs: Resource<Run[]>; limit?: number 
   return <div className="table-wrap"><table>
     <thead><tr><th scope="col">Scenario</th><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Outcome</th><th scope="col">Started</th></tr></thead>
     <tbody>{runs.data.slice(0, limit ?? runs.data.length).map(run => <tr key={run.id}>
-      <th scope="row"><Link href={runLink(run.id)} dir="auto">{run.scenario_title}</Link>{run.baseline_id && <span className="table-note">Retest</span>}</th>
+      <th scope="row"><Link href={runLink(run.id)} dir="auto">{run.scenario_title}</Link>{run.baseline_id && <span className="table-note">Comparison run</span>}</th>
       <td><bdi>{run.interviewer_version.toUpperCase()}</bdi></td>
       <td><Badge value={run.status} /></td>
       <td>{run.outcome ? <Badge value={run.outcome} /> : <span className="muted">—</span>}</td>

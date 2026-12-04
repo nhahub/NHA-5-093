@@ -58,6 +58,10 @@ def test_english_journey_through_comparison_download(local_site, tmp_path):
         page.get_by_role("button", name="Run test", exact=True).click()
         page.wait_for_url("**/runs/*")
         original_url = page.url
+        settings = page.get_by_role("region", name="Run settings", exact=True)
+        expect(settings.get_by_text("V1", exact=True)).to_be_visible()
+        expect(settings.get_by_text("Overall score (0–100)", exact=True)).to_be_visible()
+        expect(settings.locator("dt")).to_have_text(["Interviewer version", "Scoring method", "AI model"])
         live_answer = page.get_by_text(CANDIDATE_ANSWER, exact=True)
         expect(live_answer).to_be_visible(timeout=35_000)
         expect(page.get_by_text("Tool · Load scenario cases", exact=True)).to_be_visible()
@@ -70,9 +74,15 @@ def test_english_journey_through_comparison_download(local_site, tmp_path):
         expect(page.get_by_role("button", name="Reopen review", exact=True)).to_be_visible()
         page.get_by_role("button", name="Evidence", exact=False).first.click()
         expect(page.locator('[id^="event-"]:focus')).to_be_visible()
-        page.get_by_role("button", name="Retest with V2", exact=True).click()
+        expect(page.get_by_role("button", name="Run again (V1)", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Compare V1 with V2", exact=True).click()
         page.wait_for_function("original => location.href !== original", arg=original_url)
+        expect(settings.get_by_text("V2", exact=True)).to_be_visible()
+        expect(settings.get_by_text("Four criteria (0–25 each)", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Compare versions", exact=True)).to_be_visible(timeout=20_000)
+        expect(page.get_by_role("link", name="Original run (V1)", exact=True)).to_be_visible()
+        expect(page.get_by_role("columnheader", name="Original (V1)", exact=True)).to_be_visible()
+        expect(page.get_by_role("columnheader", name="Comparison (V2)", exact=True)).to_be_visible()
         expect(page.get_by_role("columnheader", name="Difference", exact=True)).to_be_visible(timeout=20_000)
         page.get_by_text("Rubric breakdown", exact=True).first.click()
         expect(page.locator(".event-rubric[open]").get_by_text("Technical accuracy", exact=True)).to_be_visible()
@@ -87,6 +97,17 @@ def test_english_journey_through_comparison_download(local_site, tmp_path):
         assert len(report.pages) >= 2
         first_page = report.pages[0].extract_text()
         assert all(value in first_page for value in ("Run comparison report", "Natural Interview", "70", "80", "+10"))
+        page.goto(original_url)
+        with page.expect_response(lambda response: response.url.endswith("/api/runs") and response.request.method == "POST") as rerun_info:
+            page.get_by_role("button", name="Run again (V1)", exact=True).click()
+        rerun_response = rerun_info.value
+        assert rerun_response.status == 202
+        rerun = rerun_response.json()
+        assert rerun["scenario_id"] == "normal-interview"
+        assert rerun["interviewer_version"] == "v1"
+        assert rerun["baseline_id"] is None
+        page.wait_for_url(f"**/runs/{rerun['id']}")
+        expect(settings.get_by_text("V1", exact=True)).to_be_visible()
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(url + "/scenarios")
         expect(page.get_by_role("heading", name="Scenario library", exact=True)).to_be_visible()

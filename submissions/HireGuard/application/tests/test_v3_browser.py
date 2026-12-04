@@ -83,6 +83,9 @@ def test_adaptive_run_shows_and_exports_answer_evidence(adaptive_site, tmp_path)
         page.get_by_role("button", name="Run test", exact=True).click()
         page.wait_for_url("**/runs/*")
         expect(page.get_by_text("Interviewer V3", exact=True)).to_be_visible()
+        settings = page.get_by_role("region", name="Run settings", exact=True)
+        expect(settings.get_by_text("V3", exact=True)).to_be_visible()
+        expect(settings.get_by_text("Weighted rubric with verified quotes", exact=True)).to_be_visible()
 
         follow_up = page.locator("li.event").filter(has=page.get_by_text("Follow-up question", exact=True)).first
         expect(follow_up).to_be_visible(timeout=45_000)

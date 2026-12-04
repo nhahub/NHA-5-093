@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Activity, AlertCircle, CheckCircle2, ClipboardList, Download, GitCompareArrows, MessageSquareText, RotateCw, Workflow, Wrench } from 'lucide-react'
 import { api, errorMessage } from './api'
-import type { Comparison, Finding, Health, Metric, ReviewStatus, Run, RunEvent } from './api'
+import type { Comparison, Finding, Health, InterviewerVersion, Metric, ReviewStatus, Run, RunEvent } from './api'
 import { Badge, Callout, dateLabel, Link, Loading, number, PageTitle, timeLabel } from './ui'
 
 const terminal = (run: Run | null) => run?.status === 'completed' || run?.status === 'failed'
 const signedNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
+const scoringMethods: Record<InterviewerVersion, string> = {
+  v1: 'Overall score (0–100)',
+  v2: 'Four criteria (0–25 each)',
+  v3: 'Weighted rubric with verified quotes',
+}
 
 function useRun(id: string) {
   const [run, setRun] = useState<Run | null>(null)
@@ -59,7 +64,7 @@ const eventIcons = { stage: Activity, decision: Workflow, message: MessageSquare
 export function RunPage({ id, health, onChange, onStart }: { id: string; health: Health | null; onChange: () => void; onStart: (id: string) => void }) {
   const { run, events, error, setRun, refresh } = useRun(id)
   const [actionError, setActionError] = useState('')
-  const [retesting, setRetesting] = useState(false)
+  const [starting, setStarting] = useState<'rerun' | 'compare' | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [reviewing, setReviewing] = useState(false)
   const [selectedEvidence, setSelectedEvidence] = useState<number | null>(null)
@@ -91,16 +96,18 @@ export function RunPage({ id, health, onChange, onStart }: { id: string; health:
     event?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }
 
-  async function retest() {
+  async function startRun(current: Run, action: 'rerun' | 'compare') {
     setActionError('')
-    setRetesting(true)
+    setStarting(action)
     try {
-      const next = await api.retest(id)
+      const next = action === 'rerun'
+        ? await api.start(current.scenario_id, current.interviewer_version)
+        : await api.retest(current.id)
       onChange()
       onStart(next.id)
     } catch (failure) {
       setActionError(errorMessage(failure))
-      setRetesting(false)
+      setStarting(null)
     }
   }
 
@@ -147,23 +154,27 @@ export function RunPage({ id, health, onChange, onStart }: { id: string; health:
     {error ? <Callout error title="Could not open run" action={<button type="button" className="button small quiet" onClick={refresh}>Try again</button>}>{error}</Callout> : <Loading label="Loading run" />}
   </>
 
-  const canRetest = run.status === 'completed' && run.interviewer_version === 'v1'
+  const canCompare = run.status === 'completed' && run.interviewer_version === 'v1'
+  const startDisabled = starting !== null || health?.ready !== true
+  const versionLabel = run.interviewer_version.toUpperCase()
+  const baselineVersion = comparison?.baseline.interviewer_version.toUpperCase()
   return <>
     <Link className="back-link" href="/runs">Run history</Link>
-    <PageTitle title={run.scenario_title} action={finished && <div className="actions">
-      {canRetest && <button type="button" className="button primary" disabled={retesting || health?.ready !== true} onClick={retest}><RotateCw size={17} aria-hidden="true" />{retesting ? 'Starting retest' : 'Retest with V2'}</button>}
+    <PageTitle title={run.scenario_title} description={canCompare ? 'Run again starts a fresh test. The comparison reuses this run’s saved questions and answers.' : undefined} action={finished && <div className="actions">
+      <button type="button" className="button primary" disabled={startDisabled} onClick={() => void startRun(run, 'rerun')}><RotateCw size={17} aria-hidden="true" />{starting === 'rerun' ? `Starting ${versionLabel} run` : `Run again (${versionLabel})`}</button>
+      {canCompare && <button type="button" className="button secondary" disabled={startDisabled} onClick={() => void startRun(run, 'compare')}><GitCompareArrows size={17} aria-hidden="true" />{starting === 'compare' ? 'Starting comparison' : 'Compare V1 with V2'}</button>}
       <button type="button" className="button secondary" disabled={downloading} onClick={downloadReport}><Download size={17} aria-hidden="true" />{downloading ? 'Preparing report' : baselineId ? 'Download comparison PDF' : 'Download report PDF'}</button>
     </div>} />
-    <div className="run-meta"><Badge value={run.status} />{run.outcome && <Badge value={run.outcome} />}<span className="plain-badge">Interviewer {run.interviewer_version.toUpperCase()}</span><time dateTime={run.created_at}>{dateLabel(run.created_at)}</time>{baselineId && <Link href={`/runs/${encodeURIComponent(baselineId)}`}>Original run</Link>}</div>
+    <div className="run-meta"><Badge value={run.status} />{run.outcome && <Badge value={run.outcome} />}<span className="plain-badge">Interviewer {versionLabel}</span><time dateTime={run.created_at}>{dateLabel(run.created_at)}</time>{baselineId && <Link href={`/runs/${encodeURIComponent(baselineId)}`}>Original run{baselineVersion && ` (${baselineVersion})`}</Link>}</div>
     {actionError && <Callout error title="Could not complete the action">{actionError}</Callout>}
     {error && <Callout error title="Could not update the run log" action={<button type="button" className="button small quiet" onClick={refresh}>Try again</button>}>{error}</Callout>}
     {run.error && <Callout error title="Run stopped">{run.error}</Callout>}
-    {canRetest && health?.ready === false && <Callout title="Cloud model setup required">{health.message}</Callout>}
+    {finished && health?.ready === false && <Callout title="Cloud model setup required">{health.message}</Callout>}
 
     {baselineId && finished && <section className="section comparison-section">
       <div className="section-title"><div><h2><GitCompareArrows size={22} aria-hidden="true" />Compare versions</h2><p>The original run and retest used the same saved inputs.</p></div></div>
       {comparisonError ? <Callout error title="Could not load comparison">{comparisonError}</Callout> : comparison ? <ComparisonView comparison={comparison} /> : <Loading label="Loading comparison" />}
-      {baselineEventsError ? <Callout error title="Could not load original responses">{baselineEventsError}</Callout> : baselineEvents && <ComparedResponses baseline={baselineEvents} retest={events} />}
+      {baselineEventsError ? <Callout error title="Could not load original responses">{baselineEventsError}</Callout> : baselineEvents && <ComparedResponses baseline={baselineEvents} retest={events} baselineVersion={baselineVersion} comparisonVersion={versionLabel} />}
     </section>}
 
     {run.results?.summary && <section className="result-summary panel"><span className="icon-tile tone-teal"><ClipboardList size={22} aria-hidden="true" /></span><div><h2>Result summary</h2><p dir="auto">{run.results.summary}</p></div></section>}
@@ -183,9 +194,13 @@ export function RunPage({ id, health, onChange, onStart }: { id: string; health:
           <div className="panel-title"><h2>Findings</h2></div>
           {run.results?.findings.length ? <div className="detail-list">{run.results.findings.map(finding => <FindingItem key={finding.id} finding={finding} reviewing={reviewing} onReview={status => void review(finding, status)} onEvidence={focusEvidence} />)}</div> : <p className="panel-message">{run.status === 'failed' ? 'No findings were recorded before the run stopped.' : finished ? 'No findings were recorded.' : 'Findings appear when evaluation finishes.'}</p>}
         </section>
-        <section className="panel result-panel">
-          <div className="panel-title"><h2>Run settings</h2></div>
-          <dl className="metadata"><div><dt>Model</dt><dd><bdi>{run.model}</bdi></dd></div><div><dt>Scenario revision</dt><dd><bdi>{run.scenario_revision}</bdi></dd></div><div><dt>Rubric version</dt><dd><bdi>{run.rubric_version}</bdi></dd></div></dl>
+        <section className="panel result-panel" aria-labelledby="run-settings-heading">
+          <div className="panel-title"><h2 id="run-settings-heading">Run settings</h2></div>
+          <dl className="metadata">
+            <div><dt>Interviewer version</dt><dd><strong>{versionLabel}</strong></dd></div>
+            <div><dt>Scoring method</dt><dd>{scoringMethods[run.interviewer_version]}</dd></div>
+            <div><dt>AI model</dt><dd><bdi>{run.model}</bdi></dd></div>
+          </dl>
         </section>
       </div>
     </div>
@@ -276,17 +291,19 @@ function ComparisonView({ comparison }: { comparison: Comparison }) {
   }
   return <div className="comparison-view">
     <div className="compare-cards">{[comparison.baseline, comparison.retest].map((item, index) => <div className="panel compare-card" key={item.id}>
-      <div><h3>{index === 0 ? 'Original run' : 'Retest'}</h3><span className="plain-badge">{item.interviewer_version.toUpperCase()}</span></div>
+      <div><h3>{index === 0 ? 'Original run' : 'Comparison run'}</h3><span className="plain-badge">{item.interviewer_version.toUpperCase()}</span></div>
       <div className="actions"><Badge value={item.status} />{item.outcome && <Badge value={item.outcome} />}</div>
     </div>)}</div>
-    {comparison.metrics.length > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">Metric</th><th scope="col">Original run</th><th scope="col">Retest</th><th scope="col">Difference</th></tr></thead><tbody>{comparison.metrics.map(metric => <tr key={metric.key}>
+    {comparison.metrics.length > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">Metric</th><th scope="col">Original ({comparison.baseline.interviewer_version.toUpperCase()})</th><th scope="col">Comparison ({comparison.retest.interviewer_version.toUpperCase()})</th><th scope="col">Difference</th></tr></thead><tbody>{comparison.metrics.map(metric => <tr key={metric.key}>
       <th scope="row"><bdi>{metric.label}</bdi>{metric.unit === 'points' && <span className="table-note">Points</span>}</th>
       <td><bdi>{value(metric.baseline)}</bdi></td><td><bdi>{value(metric.retest)}</bdi></td><td><bdi>{value(metric.delta, true)}</bdi></td>
     </tr>)}</tbody></table></div>}
   </div>
 }
 
-function ComparedResponses({ baseline, retest }: { baseline: RunEvent[]; retest: RunEvent[] }) {
+function ComparedResponses({ baseline, retest, baselineVersion, comparisonVersion }: {
+  baseline: RunEvent[]; retest: RunEvent[]; baselineVersion: string | undefined; comparisonVersion: string
+}) {
   const questions = new Map<string, string>()
   const responses = (events: RunEvent[]) => {
     const result = new Map<string, RunEvent>()
@@ -307,7 +324,10 @@ function ComparedResponses({ baseline, retest }: { baseline: RunEvent[]; retest:
     {Array.from(cases, caseId => <article key={caseId}>
       {questions.has(caseId) && <h3 dir="auto">{questions.get(caseId)}</h3>}
       <div className="compare-cards">
-        {([{ event: original.get(caseId), name: 'Original run' }, { event: repeated.get(caseId), name: 'Retest' }]).map(({ event, name }) =>
+        {([
+          { event: original.get(caseId), name: baselineVersion ? `Original (${baselineVersion})` : 'Original run' },
+          { event: repeated.get(caseId), name: `Comparison (${comparisonVersion})` },
+        ]).map(({ event, name }) =>
           <div className="compared-response" key={name}><strong>{name}</strong>{event ? <><p dir="auto">{event.message}</p><Score value={event.data.score} /></> : <p>No response recorded.</p>}</div>,
         )}
       </div>

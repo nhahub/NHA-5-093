@@ -39,7 +39,7 @@ New Gemini runs retry temporary errors up to three times, starting with waits of
 
 V3 weights technical accuracy at 40 points, completeness at 30, reasoning at 20, and clarity at 10. Missing, partial, meets, and full levels earn 0%, 40%, 70%, and 100% of each criterion's weight. The verifier copies cited excerpts directly from the saved answer and caps grades for missing requirements or critical contradictions. An answer is marked **Unscored** if its assessment still fails verification after one retry.
 
-For a comparison on the same inputs, start a new **V1** run and select **Retest with V2** when it completes. Use **Download comparison PDF** to export both runs.
+For a comparison on the same inputs, start a new **V1** run and select **Compare V1 with V2** when it completes. Use **Download comparison PDF** to export both runs. **Run again (V1)** starts a fresh run with the same scenario and interviewer version.
 
 The library also includes **Scoring Consistency**, **US and UK English**, and **Interview Rules**. Consistency repeats an incomplete bug report five times. The English comparison uses equivalent answers at three quality levels. Interview Rules checks flawed and correct answers and an off-topic response.
 
