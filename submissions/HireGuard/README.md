@@ -18,7 +18,7 @@ This folder contains the application, documentation, and database files for the 
 | Material | Open |
 | --- | --- |
 | Proposal | [Project proposal](documentation/HireGuard_Project_Proposal.docx) |
-| Technical report | [Project documentation](documentation/HireGuard_Project_Documentation.docx) |
+| Technical report | [Project documentation](documentation/HireGuard_Documentation.pdf) |
 | User manual | [HireGuard user manual](documentation/HireGuard_User_Manual.docx) |
 | Project infographic | [One-slide infographic](documentation/HireGuard_Project_Infographic.png) |
 | Presentation | [27-slide deck](documentation/HireGuard_Presentation.pptx) |
