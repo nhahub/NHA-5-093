@@ -48,6 +48,42 @@ def test_health_and_missing_credentials(tmp_path, monkeypatch):
         assert client.post("/api/runs", json={**body, "scenario_id": "missing"}).status_code == 404
 
 
+def test_topic_picker_resolves_and_preserves_technical_interviews(tmp_path, monkeypatch):
+    monkeypatch.setattr("hireguard.interview_topics.choice", lambda options: "data")
+    with TestClient(create_app(tmp_path / "topics.db", Engine(transport=FixtureProvider()))) as client:
+        library = client.get("/api/scenarios").json()
+        natural = next(scenario for scenario in library if scenario["id"] == "normal-interview")
+        assert {option["id"] for option in natural["interview_topics"]} == {
+            "qa", "programming", "ai", "cybersecurity", "data", "random",
+        }
+        body = {"scenario_id": "normal-interview", "interviewer_version": "v1"}
+        assert client.post("/api/runs", json={**body, "interview_topic": "unknown"}).status_code == 422
+        assert client.post("/api/runs", json={**body, "scenario_id": "scoring-challenge", "interview_topic": "random"}).status_code == 422
+        selected = client.post("/api/runs", json={**body, "interview_topic": "programming"})
+        assert selected.status_code == 202, selected.text
+        baseline = finished(client, selected.json()["id"])
+        assert (baseline["scenario_id"], baseline["scenario_title"], baseline["status"]) == (
+            "normal-interview-programming", "Programming Interview", "completed",
+        )
+        retest = client.post(f"/api/runs/{baseline['id']}/retest")
+        assert retest.status_code == 202, retest.text
+        replay = finished(client, retest.json()["id"])
+        assert replay["status"] == "completed" and replay["scenario_id"] == baseline["scenario_id"]
+
+        def inputs(run_id):
+            events = client.get(f"/api/runs/{run_id}/events").json()
+            return [(event["data"]["message_role"], event["message"]) for event in events
+                    if event["data"].get("message_role") in ("question", "answer")]
+
+        assert inputs(replay["id"]) == inputs(baseline["id"])
+        random_run = client.post("/api/runs", json={**body, "interview_topic": "random", "interviewer_version": "v2"})
+        assert random_run.status_code == 202, random_run.text
+        drawn = finished(client, random_run.json()["id"])
+        assert (drawn["scenario_id"], drawn["scenario_title"], drawn["status"]) == (
+            "normal-interview-data", "Data Interview", "completed",
+        )
+
+
 @pytest.mark.parametrize("provider", ["openai", "gemini"])
 def test_full_run_review_and_retest(tmp_path, provider):
     path = tmp_path / "journey.db"

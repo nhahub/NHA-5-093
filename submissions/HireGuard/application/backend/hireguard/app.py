@@ -13,6 +13,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from .engine import DEFAULT_MODEL, Engine, EngineError
+from .interview_topics import resolve_topic
 from .models import Comparison, Event, Health, Result, ReviewRequest, Run, RunRequest, Scenario
 from .report import ReportUnavailable, compare_metrics, render_pdf
 from .scenarios import list_scenarios
@@ -157,7 +158,8 @@ def create_app(db_path: str | Path | None = None, engine: Engine | None = None) 
     @api.post("/runs", response_model=Run, status_code=202)
     def create_run(body: RunRequest):
         try:
-            snapshot = active_engine.snapshot(body.scenario_id, body.interviewer_version)
+            scenario_id = resolve_topic(body.scenario_id, body.interview_topic)
+            snapshot = active_engine.snapshot(scenario_id, body.interviewer_version)
         except KeyError:
             raise MissingRecord("Scenario not found.") from None
         except ValueError as error:

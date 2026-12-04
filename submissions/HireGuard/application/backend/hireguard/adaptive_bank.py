@@ -1,5 +1,6 @@
 """Versioned questions and observable criteria for the V3 synthetic interview."""
 
+from .interview_topics import TOPIC_SCENARIOS, topic_case
 from .scenarios import QUESTION_BANK
 
 QUESTION_BANK_VERSION = "qa-question-bank-v3"
@@ -7,6 +8,31 @@ QUESTION_BANK_VERSION = "qa-question-bank-v3"
 
 def _concept(concept_id, criterion, requirement, *, critical=False):
     return {"id": concept_id, "criterion": criterion, "requirement": requirement, "critical": critical}
+
+
+def topic_bank(scenario_id):
+    topic = TOPIC_SCENARIOS[scenario_id]
+    core_cases, follow_ups = [], {}
+    for question in topic.questions:
+        case = {**topic_case(scenario_id, question), "is_follow_up": False, "interview_role": topic.role}
+        expected = case["expectations"]
+        case["concepts"] = [_concept(key, key, value, critical=key == "accuracy") for key, value in expected.items()]
+        core_cases.append(case)
+        follow_ups[case["id"]] = {}
+        for target, text, requirement in (
+            ("accuracy", question.accuracy_follow_up, question.accuracy),
+            ("completeness", question.completeness_follow_up, question.completeness),
+            ("stretch", question.stretch, "Proposes a technically sound approach to the additional constraint."),
+        ):
+            follow_ups[case["id"]][target] = {
+                **case, "id": f"{case['id']}-follow-up-{target}", "question": text, "is_follow_up": True,
+                "concepts": [
+                    _concept("correctness", "accuracy", requirement, critical=True),
+                    _concept("specifics", "completeness", "Addresses the prompt with a concrete example, check, or next action."),
+                    _concept("explanation", "reasoning", "Explains why the proposed action or result fits the situation."),
+                ],
+            }
+    return {"question_bank_version": "technical-questions-v1", "core_cases": core_cases, "follow_ups": follow_ups}
 
 
 def _case(question_id, concepts, *, follow_up=None, question=None):

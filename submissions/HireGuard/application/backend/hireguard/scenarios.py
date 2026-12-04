@@ -3,10 +3,11 @@
 from copy import deepcopy
 
 from .challenge import ANSWERS, SCORE_BANDS
+from .interview_topics import NATURAL_INTERVIEW, TOPIC_SCENARIOS, list_topics, topic_case
 
 RUBRIC_VERSION = "qa-rubric-v2"
 SCORE_THRESHOLD = 10
-V3_SCENARIOS = frozenset({"normal-interview", "scoring-challenge"})
+V3_SCENARIOS = frozenset({NATURAL_INTERVIEW, "scoring-challenge", *TOPIC_SCENARIOS})
 
 RUBRIC = {
     "version": RUBRIC_VERSION,
@@ -167,6 +168,12 @@ _REVISED_DESCRIPTIONS = {
 
 
 def get_scenario(scenario_id: str, revision: str | None = None) -> dict:
+    if scenario_id in TOPIC_SCENARIOS:
+        if revision not in (None, "v1"):
+            raise ValueError("The saved scenario revision is unavailable.")
+        topic = TOPIC_SCENARIOS[scenario_id]
+        return {"id": scenario_id, "revision": "v1", "title": f"{topic.label} Interview",
+                "description": f"Three practical questions for a {topic.role}.", "category": "normal"}
     scenario = _SCENARIOS[scenario_id]
     available = ("v1",) if scenario_id == "scoring-challenge" else ("v2", "v3")
     revision = available[-1] if revision is None else revision
@@ -178,13 +185,27 @@ def get_scenario(scenario_id: str, revision: str | None = None) -> dict:
 
 
 def list_scenarios() -> list[dict]:
-    return [get_scenario(scenario_id) for scenario_id in _SCENARIOS]
+    library = [get_scenario(scenario_id) for scenario_id in _SCENARIOS]
+    for scenario in library:
+        if scenario["id"] == NATURAL_INTERVIEW:
+            scenario["description"] = "Choose an interview topic or draw one at random. Follow-ups depend on the interviewer version."
+            scenario["interview_topics"] = list_topics()
+    return library
 
 
 def materialize_scenario(scenario_id: str, revision: str | None = None) -> dict:
     """Give a run its own copy of the fixed corpus and accepted follow-ups."""
-    scenario = _SCENARIOS[scenario_id]
     metadata = get_scenario(scenario_id, revision)
+    if scenario_id in TOPIC_SCENARIOS:
+        topic = TOPIC_SCENARIOS[scenario_id]
+        return {
+            "scenario": metadata, "rubric": deepcopy(RUBRIC), "threshold": SCORE_THRESHOLD,
+            "interview_role": topic.role,
+            "candidate_profile": f"A fictional junior candidate for a {topic.role}. Give practical answers from limited experience; acknowledge uncertainty and omissions.",
+            "cases": [topic_case(scenario_id, question) for question in topic.questions],
+            "follow_ups": deepcopy(_FOLLOW_UPS),
+        }
+    scenario = _SCENARIOS[scenario_id]
     revised = metadata["revision"] == "v3"
     cases = _REVISED_CASES.get(scenario_id, scenario["cases"]) if revised else scenario["cases"]
     return {

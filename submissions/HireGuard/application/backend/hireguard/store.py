@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from .scenarios import V3_SCENARIOS
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+V3_SCENARIO_IDS_SQL = ", ".join(f"'{scenario_id}'" for scenario_id in sorted(V3_SCENARIOS))
 
-RUNS_TABLE = """
-CREATE TABLE {table} (
+RUNS_TABLE = f"""
+CREATE TABLE {{table}} (
     queue_order INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
     scenario_id TEXT NOT NULL,
@@ -20,7 +22,7 @@ CREATE TABLE {table} (
     scenario_title TEXT NOT NULL,
     interviewer_version TEXT NOT NULL CHECK (
         interviewer_version IN ('v1', 'v2') OR
-        (interviewer_version = 'v3' AND scenario_id IN ('normal-interview', 'scoring-challenge'))
+        (interviewer_version = 'v3' AND scenario_id IN ({V3_SCENARIO_IDS_SQL}))
     ),
     status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed')),
     outcome TEXT CHECK (outcome IN ('pass', 'fail', 'inconclusive')),
@@ -129,7 +131,7 @@ class Store:
                 version = db.execute("PRAGMA user_version").fetchone()[0]
                 if version == SCHEMA_VERSION:
                     return
-                if version not in (0, 1):
+                if version not in (0, 1, 2):
                     raise RuntimeError(f"Unsupported HireGuard database schema version: {version}")
 
                 self._upgrade_schema(db)

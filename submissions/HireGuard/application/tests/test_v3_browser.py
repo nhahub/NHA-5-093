@@ -129,4 +129,18 @@ def test_adaptive_run_shows_and_exports_answer_evidence(adaptive_site, tmp_path)
         run_id = page.url.rsplit("/", 1)[-1]
         for seq in {parent_seq, cited_seq}:
             assert f"/event-{run_id}-{seq}" in report.named_destinations
+        page.goto(adaptive_site + "/scenarios/normal-interview")
+        topics = page.get_by_label("Interview topic")
+        expect(topics.locator('option[value="random"]')).to_have_text("Random technical topic")
+        topics.select_option("ai")
+        v3_option.check()
+        with page.expect_response(lambda response: response.url.endswith("/api/runs") and response.request.method == "POST") as topic_request:
+            page.get_by_role("button", name="Run test", exact=True).click()
+        topic_response = topic_request.value
+        assert topic_response.status == 202, topic_response.text()
+        saved = topic_response.json()
+        assert saved["scenario_id"] == "normal-interview-ai"
+        page.wait_for_url(f"**/runs/{saved['id']}")
+        expect(page.get_by_role("heading", name="AI Interview", exact=True)).to_be_visible()
+        expect(page.get_by_text("A model predicts whether a customer will cancel next month.", exact=False)).to_be_visible(timeout=45_000)
         browser.close()
