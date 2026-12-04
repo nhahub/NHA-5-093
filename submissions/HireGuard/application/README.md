@@ -32,7 +32,7 @@ New Gemini runs retry temporary errors up to three times, starting with waits of
 
 ## Run the demo
 
-1. Select **Natural Interview** from the scenario library, choose **Adaptive (V3)**, and click **Run test**.
+1. Select **Natural Interview** from the scenario library. Choose **Software Testing (QA)**, **Programming**, **AI**, **Cybersecurity**, or **Data**, or let **Random technical topic** pick one of the four technical topics. Choose an interviewer version and click **Run test**.
 2. Follow the three core questions and up to two follow-ups in the timeline. A follow-up shows its selection reason and links to the answer that triggered it.
 3. Open **Rubric breakdown** to inspect criterion points and the supporting quote from each answer. Review evidence and any findings from the Evaluation Agent. The interview average uses the three core scores, when all are available.
 4. Click **Download report PDF** to save the transcript, scores, and evidence. A failed run also offers a report for the evidence it collected.
@@ -42,6 +42,8 @@ V3 weights technical accuracy at 40 points, completeness at 30, reasoning at 20,
 For a comparison on the same inputs, start a new **V1** run and select **Compare V1 with V2** when it completes. Use **Download comparison PDF** to export both runs. **Run again (V1)** starts a fresh run with the same scenario and interviewer version.
 
 The library also includes **Scoring Consistency**, **US and UK English**, and **Interview Rules**. Consistency repeats an incomplete bug report five times. The English comparison uses equivalent answers at three quality levels. Interview Rules checks flawed and correct answers and an off-topic response.
+
+Each technical topic has three core questions and approved V3 follow-ups. The run title records the resolved topic. **Run again** starts another interview in that same topic, and **Compare V1 with V2** reuses the original saved answers.
 
 Run **Scoring Challenge** with V1, V2, and V3 to compare the same nine saved answers. The three topics each have a weak (0–49), adequate (50–79), and strong (80–100) answer. The run shows each score and target band, the number of band matches, and how many weak or adequate answers scored 95 or higher. V3 uses its evidence rubric with fixed inputs in this scenario. The adaptive conversation runs in **Natural Interview**.
 

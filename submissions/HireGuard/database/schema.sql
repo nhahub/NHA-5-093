@@ -7,7 +7,7 @@ CREATE TABLE runs (
     scenario_title TEXT NOT NULL,
     interviewer_version TEXT NOT NULL CHECK (
         interviewer_version IN ('v1', 'v2') OR
-        (interviewer_version = 'v3' AND scenario_id IN ('normal-interview', 'scoring-challenge'))
+        (interviewer_version = 'v3' AND scenario_id IN ('normal-interview', 'normal-interview-ai', 'normal-interview-cybersecurity', 'normal-interview-data', 'normal-interview-programming', 'scoring-challenge'))
     ),
     status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed')),
     outcome TEXT CHECK (outcome IN ('pass', 'fail', 'inconclusive')),
@@ -39,4 +39,4 @@ CREATE TABLE events (
 );
 
 CREATE INDEX runs_status_queue_order ON runs (status, queue_order);
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;

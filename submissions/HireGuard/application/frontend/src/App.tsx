@@ -155,11 +155,14 @@ const interviewerOptions: { version: InterviewerVersion; label: string; descript
 
 function ScenarioSetup({ id, scenarios, health, onStart }: { id: string; scenarios: Resource<Scenario[]>; health: Resource<Health>; onStart: (id: string) => void }) {
   const [version, setVersion] = useState<InterviewerVersion>('v1')
+  const [topic, setTopic] = useState('')
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const scenario = scenarios.data?.find(item => item.id === id)
   if (scenarios.loading) return <Loading />
   if (!scenario) return <Empty title="Scenario unavailable" description={scenarios.error || 'Choose a scenario from the library.'}><Link href="/scenarios" className="button primary">Open library</Link></Empty>
+  const topics = scenario.interview_topics
+  const selectedTopic = topic || topics?.[0]?.id
   const challenge = scenario.id === 'scoring-challenge'
   const scenarioSupportsV3 = scenario.id === 'normal-interview' || challenge
   const serverSupportsV3 = health.data?.interviewer_versions?.includes('v3') === true
@@ -171,7 +174,7 @@ function ScenarioSetup({ id, scenarios, health, onStart }: { id: string; scenari
     setStarting(true)
     setError('')
     try {
-      const run = await api.start(id, version)
+      const run = await api.start(id, version, selectedTopic)
       onStart(run.id)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -184,6 +187,12 @@ function ScenarioSetup({ id, scenarios, health, onStart }: { id: string; scenari
     <WorkspaceHealth health={health.data} error={health.error} refresh={health.refresh} />
     <form className="panel setup-panel" onSubmit={event => { event.preventDefault(); if (canStart) void start() }}>
       <div className="setup-heading"><ScenarioIcon scenario={scenario} /><div><h2>Test setup</h2><p>Choose the interviewer version.</p></div></div>
+      {topics && topics.length > 0 && <label className="topic-picker">
+        <span>Interview topic</span>
+        <select value={selectedTopic} disabled={starting} onChange={event => setTopic(event.target.value)}>
+          {topics.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+        </select>
+      </label>}
       <fieldset disabled={starting}>
         <legend className="sr-only">Interviewer version</legend>
         <div className="version-grid">

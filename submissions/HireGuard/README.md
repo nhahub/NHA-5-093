@@ -25,7 +25,7 @@ This folder contains the application, documentation, and database files for the 
 | Testing results | [Scenario comparison](documentation/HireGuard_Scenario_Comparison.md) |
 | Sample report | [Synthetic V3 run PDF](documentation/HireGuard_Sample_Run_Report.pdf) |
 | Application | [Source and installation guide](application/README.md) |
-| Database | [SQLite schema](database/schema.sql) and [empty schema-v2 database](database/HireGuard_Demo.sqlite3) |
+| Database | [SQLite schema](database/schema.sql) and [empty schema-v3 database](database/HireGuard_Demo.sqlite3) |
 
 ## Run locally
 

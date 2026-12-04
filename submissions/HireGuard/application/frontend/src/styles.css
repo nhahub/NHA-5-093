@@ -147,6 +147,8 @@ tbody th a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .setup-panel { max-width: 780px; padding: 19px; }
 .setup-heading { display: flex; gap: 12px; align-items: center; margin-block-end: 13px; }
 .setup-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.topic-picker { display: grid; gap: 6px; max-width: 320px; margin-block-end: 14px; font-weight: 685; }
+.topic-picker select { min-height: 42px; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: #fbfdfc; color: inherit; font: inherit; }
 .version-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 10px; }
 .version-option { display: flex; cursor: pointer; align-items: flex-start; gap: 10px; background: #fbfdfc; border: 1px solid var(--border); border-radius: 12px; min-height: 85px; padding: 12px; }
 .version-option.selected { border-color: #6bbfac; background: #eaf8f2; }

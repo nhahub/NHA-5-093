@@ -16,6 +16,7 @@ export interface Scenario {
   title: string
   description: string
   category: string
+  interview_topics?: { id: string; label: string }[] | null
 }
 
 export interface Metric {
@@ -114,7 +115,9 @@ export const api = {
   runs: () => request<Run[]>('/runs'),
   run: (id: string, signal?: AbortSignal) => request<Run>(runPath(id), { signal }),
   events: (id: string, after: number, signal?: AbortSignal) => request<RunEvent[]>(`${runPath(id)}/events?after=${after}`, { signal }),
-  start: (scenarioId: string, version: InterviewerVersion) => request<Run>('/runs', json('POST', { scenario_id: scenarioId, interviewer_version: version })),
+  start: (scenarioId: string, version: InterviewerVersion, interviewTopic?: string) => request<Run>('/runs', json('POST', {
+    scenario_id: scenarioId, interviewer_version: version, interview_topic: interviewTopic,
+  })),
   retest: (id: string) => request<Run>(`${runPath(id)}/retest`, { method: 'POST' }),
   compare: (id: string, signal?: AbortSignal) => request<Comparison>(`${runPath(id)}/compare`, { signal }),
   review: (id: string, findingId: string, status: ReviewStatus) => request<Run>(`${runPath(id)}/findings/${encodeURIComponent(findingId)}`, json('PATCH', { review_status: status })),

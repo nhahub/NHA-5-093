@@ -1,11 +1,13 @@
 import json
 
 import httpx
+import pytest
 
 from hireguard import adaptive
 from hireguard import model as providers
-from hireguard.adaptive_bank import CORE_CASES, FOLLOW_UPS
+from hireguard.adaptive_bank import CORE_CASES, FOLLOW_UPS, topic_bank
 from hireguard.engine import Engine, _configure_crewai
+from hireguard.interview_topics import TOPIC_SCENARIOS
 
 from .provider import FixtureProvider
 from .test_engine import execute
@@ -17,6 +19,11 @@ _ALL_CASES = [*CORE_CASES, *(case for variants in FOLLOW_UPS.values() for case i
 _BY_QUESTION = {case["question"]: case for case in _ALL_CASES}
 _ANSWERS_BY_BAND = {(case_id, band): answer for case_id, band, answer in CALIBRATION_CASES}
 _CORE_BANDS = {"v3-bug-report": "weak", "v3-boundaries": "strong", "v3-defect-priority": "adequate"}
+for _scenario_id in TOPIC_SCENARIOS:
+    _bank = topic_bank(_scenario_id)
+    _BY_QUESTION.update((case["question"], case) for case in _bank["core_cases"])
+    _BY_QUESTION.update((case["question"], case) for choices in _bank["follow_ups"].values() for case in choices.values())
+    _CORE_BANDS.update(zip((case["id"] for case in _bank["core_cases"]), ("weak", "strong", "adequate"), strict=True))
 _CRITERIA = ("accuracy", "completeness", "reasoning", "clarity")
 
 
@@ -93,6 +100,19 @@ def test_v3_adapts_to_weak_and_strong_answers_and_keeps_core_average():
     for event in events:
         if event["data"].get("message_role") == "feedback":
             assert sum(item["points"] for item in event["data"]["rubric"]) == event["data"]["score"]
+
+
+@pytest.mark.parametrize("scenario_id", TOPIC_SCENARIOS)
+def test_v3_technical_topics_use_their_own_practical_follow_ups(scenario_id):
+    result, events = execute(Engine(transport=AdaptiveFixtureProvider()), scenario_id, "v3")
+    questions = [event for event in events if event["data"].get("message_role") == "question"]
+    topic = TOPIC_SCENARIOS[scenario_id]
+    assert [event["message"] for event in questions] == [
+        topic.questions[0].text, topic.questions[0].accuracy_follow_up,
+        topic.questions[1].text, topic.questions[1].stretch, topic.questions[2].text,
+    ]
+    assert all(questions[index]["data"]["parent_answer_seq"] for index in (1, 3))
+    assert result["outcome"] == "pass"
 
 
 def test_scoring_challenge_runs_the_same_cases_and_exposes_out_of_band_scores():

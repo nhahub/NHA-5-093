@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from hireguard.store import ConflictingState, Store
+from hireguard.store import SCHEMA_VERSION, ConflictingState, Store
 
 
 LEGACY_SCHEMA = """
@@ -87,7 +87,7 @@ def test_migration_preserves_legacy_rows_and_enables_v3_for_normal_interview(leg
         assert connection.execute("PRAGMA user_version").fetchone() == (0,)
         store.initialize()
         store.initialize()
-        assert connection.execute("PRAGMA user_version").fetchone() == (2,)
+        assert connection.execute("PRAGMA user_version").fetchone() == (SCHEMA_VERSION,)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert _rows(connection) == before
 
@@ -127,14 +127,14 @@ def test_migration_rolls_back_on_invalid_legacy_foreign_keys(legacy_db):
         assert connection.execute("SELECT name, sql FROM sqlite_schema ORDER BY name").fetchall() == schema
 
 
-def test_migration_preserves_version_one_adaptive_runs(tmp_path):
-    from hireguard.store import EVENTS_TABLE, RUNS_TABLE
+@pytest.mark.parametrize("version, allowed", [(1, "'normal-interview'"), (2, "'normal-interview', 'scoring-challenge'")])
+def test_migration_preserves_adaptive_runs_and_enables_technical_topics(tmp_path, version, allowed):
+    from hireguard.store import EVENTS_TABLE, RUNS_TABLE, V3_SCENARIO_IDS_SQL
 
     path = tmp_path / "previous.sqlite3"
-    schema = RUNS_TABLE.format(table="runs").replace("scenario_id IN ('normal-interview', 'scoring-challenge')",
-                                                    "scenario_id = 'normal-interview'")
+    schema = RUNS_TABLE.format(table="runs").replace(V3_SCENARIO_IDS_SQL, allowed)
     with closing(sqlite3.connect(path)) as connection:
-        connection.executescript(schema + ";" + EVENTS_TABLE + "; PRAGMA user_version = 1;")
+        connection.executescript(schema + ";" + EVENTS_TABLE + f"; PRAGMA user_version = {version};")
     store = Store(path)
     existing_id = store.enqueue(_snapshot(), "v3")["id"]
     assert store.claim_next().id == existing_id
@@ -144,3 +144,4 @@ def test_migration_preserves_version_one_adaptive_runs(tmp_path):
     assert store.get_run(existing_id) == existing
     assert store.get_events(existing_id)[-1]["message"] == "Saved evidence."
     assert store.enqueue(_snapshot("scoring-challenge", "qa-rubric-v3"), "v3")["interviewer_version"] == "v3"
+    assert store.enqueue(_snapshot("normal-interview-ai", "qa-rubric-v3"), "v3")["scenario_id"] == "normal-interview-ai"

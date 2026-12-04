@@ -19,12 +19,18 @@ class Health(BaseModel):
     interviewer_versions: list[InterviewerVersion]
 
 
+class InterviewTopicOption(BaseModel):
+    id: str
+    label: str
+
+
 class Scenario(BaseModel):
     id: str
     revision: str
     title: str
     description: str
     category: str
+    interview_topics: list[InterviewTopicOption] | None = None
 
 
 class RunRequest(BaseModel):
@@ -32,6 +38,7 @@ class RunRequest(BaseModel):
 
     scenario_id: str
     interviewer_version: InterviewerVersion
+    interview_topic: str | None = None
 
 
 class ReviewRequest(BaseModel):

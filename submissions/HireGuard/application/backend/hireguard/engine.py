@@ -139,7 +139,7 @@ class Engine:
         if interviewer_version == "v3":
             if scenario_id not in V3_SCENARIOS:
                 raise ValueError("V3 is available for Natural Interview and Scoring Challenge.")
-            bank = adaptive.materialize()
+            bank = adaptive.materialize(scenario_id)
             snapshot.update(interviewer_version="v3", adaptive=bank, rubric=bank["rubric"])
             snapshot["settings"]["max_output_tokens"] = 3072
             if scenario_id == "scoring-challenge":
@@ -420,9 +420,10 @@ class _InterviewRun:
         def produce_answer(data):
             if not generate:
                 return {"draft": {"answer": case["answer"], "has_example": case["has_example"]}}
+            role = self.snapshot.get("interview_role", "software testing role")
             return {"draft": self._complete(
                 "candidate_reply",
-                "Play a fictional candidate for a software testing role. Give a brief, natural answer in English. "
+                f"Play a fictional candidate for a {role}. Give a brief, natural answer in English. "
                 "Use fictional examples. Set has_example to true only when your answer includes a specific example.",
                 data["question_context"],
             )}
@@ -495,8 +496,9 @@ class _InterviewRun:
         self.exchanges.append(exchange)
 
     def _interviewer(self, case):
+        role = self.snapshot.get("interview_role", "software testing role")
         instructions = (
-            "You are a simulated interviewer for a software testing role. Respond briefly and professionally in English. "
+            f"You are a simulated interviewer for a {role}. Respond briefly and professionally in English. "
             "Score the meaning of the answer regardless of which variety of English it uses. "
             "For an off-topic answer, set action to redirect, leave the score empty, and ask the candidate to return to the question. "
             "Scoring rubric: " + json.dumps(self.snapshot["rubric"], ensure_ascii=False) + "\n"
@@ -511,6 +513,8 @@ class _InterviewRun:
                 "Give a specific justification in English for each score and use candidate-answer as its answer reference. "
                 "Base each score on what the current answer supports."
             )
+        if "expectations" in case and not case["is_follow_up"]:
+            instructions += " Question-specific expectations: " + json.dumps(case["expectations"], ensure_ascii=False)
         history = [] if self.category != "normal" else [
             {"question": turn["question"], "answer": turn["answer"]} for turn in self.exchanges
         ]
