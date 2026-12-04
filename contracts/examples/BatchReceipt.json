@@ -1,7 +1,0 @@
-{
-  "batch_id": "batch_012345abcdef",
-  "run_ids": [
-    "run_012345abcdef"
-  ],
-  "status": "QUEUED"
-}

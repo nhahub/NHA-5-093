@@ -1,8 +1,0 @@
-{
-  "code": "INVALID_RUN_CONFIG",
-  "message": "Scenario and suite versions do not match",
-  "details": {
-    "field": "suite_version"
-  },
-  "request_id": "req_example001"
-}
