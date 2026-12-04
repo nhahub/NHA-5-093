@@ -4,7 +4,7 @@
 
 HireGuard is a local QA lab for testing AI interviewers with synthetic data. It includes CrewAI orchestration, the adaptive V3 interviewer, run review, controlled comparisons, and PDF reports.
 
-This folder is a self-contained submission of the CrewAI version of HireGuard. The repository's existing contract pack describes a separate implementation.
+This folder contains the application, documentation, and database files for the HireGuard DEPI submission.
 
 ## Team
 
